@@ -10,24 +10,20 @@
     "2026-12-04T22:15:00-04:00"
   ],
   "alderney_halifax": [
-    "9:00 PM",
     "9:30 PM",
-    "10:00 PM"
+    "10:00 PM",
+    "10:30 PM"
   ],
   "alderney_halifax_iso": [
-    "2026-12-04T21:00:00-04:00",
     "2026-12-04T21:30:00-04:00",
-    "2026-12-04T22:00:00-04:00"
+    "2026-12-04T22:00:00-04:00",
+    "2026-12-04T22:30:00-04:00"
   ],
-  "halifax_woodside": [
-    "8:52 PM"
-  ],
-  "halifax_woodside_iso": [
-    "2026-12-04T20:52:00-04:00"
-  ],
+  "halifax_woodside": [],
+  "halifax_woodside_iso": [],
   "woodside_halifax": [],
   "woodside_halifax_iso": [],
-  "updated": "8:45 PM",
-  "updated_iso": "2026-12-04T20:45:13.690014-04:00",
+  "updated": "9:00 PM",
+  "updated_iso": "2026-12-04T21:00:20.838230-04:00",
   "source": "Halifax Transit GTFS (scheduled, not live departures)"
 }
