@@ -19,11 +19,27 @@
     "2026-12-12T07:00:00-04:00",
     "2026-12-12T07:30:00-04:00"
   ],
-  "halifax_woodside": [],
-  "halifax_woodside_iso": [],
-  "woodside_halifax": [],
-  "woodside_halifax_iso": [],
-  "updated": "11:45 PM",
-  "updated_iso": "2026-12-11T23:45:15.145679-04:00",
+  "halifax_woodside": [
+    "6:52 AM",
+    "7:07 AM",
+    "7:22 AM"
+  ],
+  "halifax_woodside_iso": [
+    "2026-12-14T06:52:00-04:00",
+    "2026-12-14T07:07:00-04:00",
+    "2026-12-14T07:22:00-04:00"
+  ],
+  "woodside_halifax": [
+    "6:37 AM",
+    "6:52 AM",
+    "7:07 AM"
+  ],
+  "woodside_halifax_iso": [
+    "2026-12-14T06:37:00-04:00",
+    "2026-12-14T06:52:00-04:00",
+    "2026-12-14T07:07:00-04:00"
+  ],
+  "updated": "12:00 AM",
+  "updated_iso": "2026-12-12T00:00:30.552643-04:00",
   "source": "Halifax Transit GTFS (scheduled, not live departures)"
 }
