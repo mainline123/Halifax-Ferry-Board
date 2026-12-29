@@ -20,38 +20,41 @@ DIRECTIONS = (
     "halifax_alderney",
     "alderney_halifax",
     "halifax_woodside",
-    "woodside_halifax"
+    "woodside_halifax",
 )
 
-# Official published Alderney weekday schedule.
-# Times are departure times in 24-hour format.
+# Backup published schedules.
+# These are not live departure predictions.
+# Holiday exceptions must be verified separately.
 
 ALDERNEY_TO_HALIFAX_WEEKDAY = (
     ["06:30", "07:00"]
-    + [f"{h:02d}:{m:02d}"
-       for h in range(7, 20)
-       for m in (15, 30, 45, 0)
-       if not (h == 7 and m == 0)]
+    + [
+        f"{h:02d}:{m:02d}"
+        for h in range(7, 20)
+        for m in (15, 30, 45, 0)
+        if not (h == 7 and m == 0)
+    ]
     + [
         "20:00", "20:30", "21:00", "21:30",
-        "22:00", "22:30", "23:00", "23:30"
+        "22:00", "22:30", "23:00", "23:30",
     ]
 )
 
 HALIFAX_TO_ALDERNEY_WEEKDAY = (
     ["06:45", "07:15"]
-    + [f"{h:02d}:{m:02d}"
-       for h in range(7, 20)
-       for m in (30, 45, 0, 15)
-       if not (h == 7 and m == 15)]
+    + [
+        f"{h:02d}:{m:02d}"
+        for h in range(7, 20)
+        for m in (30, 45, 0, 15)
+        if not (h == 7 and m == 15)
+    ]
     + [
         "20:00", "20:15", "20:45",
         "21:15", "21:45", "22:15",
-        "22:45", "23:15", "23:45"
+        "22:45", "23:15", "23:45",
     ]
 )
-
-# Weekend Alderney service, every 30 minutes.
 
 ALDERNEY_TO_HALIFAX_WEEKEND = [
     f"{minute // 60:02d}:{minute % 60:02d}"
@@ -62,8 +65,6 @@ HALIFAX_TO_ALDERNEY_WEEKEND = [
     f"{minute // 60:02d}:{minute % 60:02d}"
     for minute in range(6 * 60 + 45, 23 * 60 + 46, 30)
 ]
-
-# Woodside: official Monday-Friday departures.
 
 WOODSIDE_TO_HALIFAX = [
     "06:37", "06:52", "07:07", "07:22",
@@ -76,7 +77,7 @@ WOODSIDE_TO_HALIFAX = [
     "15:52", "16:07", "16:22", "16:37",
     "16:52", "17:07", "17:22", "17:37",
     "17:52", "18:07", "18:37",
-    "19:07", "19:37", "20:07", "20:37"
+    "19:07", "19:37", "20:07", "20:37",
 ]
 
 HALIFAX_TO_WOODSIDE = [
@@ -90,7 +91,7 @@ HALIFAX_TO_WOODSIDE = [
     "16:07", "16:22", "16:37", "16:52",
     "17:07", "17:22", "17:37", "17:52",
     "18:07", "18:22", "18:52",
-    "19:22", "19:52", "20:22", "20:52"
+    "19:22", "19:52", "20:22", "20:52",
 ]
 
 
@@ -119,7 +120,7 @@ def alderney_schedule(service_date):
         date(service_date.year, 12, 25),
         date(service_date.year, 1, 1),
         easter - timedelta(days=2),
-        easter
+        easter,
     }
 
     if service_date in closures:
@@ -128,29 +129,25 @@ def alderney_schedule(service_date):
     if service_date.weekday() >= 5:
         return (
             ALDERNEY_TO_HALIFAX_WEEKEND,
-            HALIFAX_TO_ALDERNEY_WEEKEND
+            HALIFAX_TO_ALDERNEY_WEEKEND,
         )
 
     return (
         ALDERNEY_TO_HALIFAX_WEEKDAY,
-        HALIFAX_TO_ALDERNEY_WEEKDAY
+        HALIFAX_TO_ALDERNEY_WEEKDAY,
     )
 
 
 def scheduled_departures(service_date):
-    alderney_out, alderney_in = alderney_schedule(
-        service_date
-    )
+    alderney_out, alderney_in = alderney_schedule(service_date)
 
     result = {
         "alderney_halifax": alderney_out,
         "halifax_alderney": alderney_in,
         "woodside_halifax": [],
-        "halifax_woodside": []
+        "halifax_woodside": [],
     }
 
-    # Woodside does not operate on weekends.
-    # Holiday exceptions must be verified separately.
     if service_date.weekday() < 5:
         result["woodside_halifax"] = WOODSIDE_TO_HALIFAX
         result["halifax_woodside"] = HALIFAX_TO_WOODSIDE
@@ -167,7 +164,7 @@ def convert_time(service_date, value):
         service_date.day,
         hour,
         minute,
-        tzinfo=TZ
+        tzinfo=TZ,
     )
 
 
@@ -176,9 +173,11 @@ def read_csv(zf, filename):
         return []
 
     with zf.open(filename) as file:
-        return list(csv.DictReader(
-            io.TextIOWrapper(file, encoding="utf-8-sig")
-        ))
+        return list(
+            csv.DictReader(
+                io.TextIOWrapper(file, encoding="utf-8-sig")
+            )
+        )
 
 
 def active_services(calendar, exceptions, service_date):
@@ -188,9 +187,11 @@ def active_services(calendar, exceptions, service_date):
     active = {
         row["service_id"]
         for row in calendar
-        if row.get("start_date", "") <= day
-        <= row.get("end_date", "")
-        and row.get(weekday) == "1"
+        if (
+            row.get("start_date", "") <= day
+            <= row.get("end_date", "")
+            and row.get(weekday) == "1"
+        )
     }
 
     for row in exceptions:
@@ -206,7 +207,7 @@ def active_services(calendar, exceptions, service_date):
 def get_gtfs_departures(now):
     request = urllib.request.Request(
         GTFS_URL,
-        headers={"User-Agent": "HalifaxFerryBoard/3.0"}
+        headers={"User-Agent": "HalifaxFerryBoard/3.1"},
     )
 
     with urllib.request.urlopen(
@@ -237,14 +238,10 @@ def get_gtfs_departures(now):
 
     for row in stop_times:
         trip_id = row.get("trip_id")
-
         if trip_id in ferry_trips:
             trip_stops.setdefault(trip_id, []).append(row)
 
-    departures = {
-        key: [] for key in DIRECTIONS
-    }
-
+    departures = {key: [] for key in DIRECTIONS}
     active_trip_count = 0
 
     for offset in range(3):
@@ -258,7 +255,7 @@ def get_gtfs_departures(now):
             "DIAGNOSTIC:",
             service_date,
             "active service IDs:",
-            len(active)
+            len(active),
         )
 
         for trip_id, trip in ferry_trips.items():
@@ -269,13 +266,11 @@ def get_gtfs_departures(now):
 
             stops = sorted(
                 trip_stops.get(trip_id, []),
-                key=lambda row: int(row["stop_sequence"])
+                key=lambda row: int(row["stop_sequence"]),
             )
 
             ids = [row["stop_id"] for row in stops]
-
             route = ferry_routes[trip["route_id"]]
-
             destination = (
                 ALDERNEY if route == "FerD" else WOODSIDE
             )
@@ -301,21 +296,19 @@ def get_gtfs_departures(now):
                 )
                 origin = stops[d_index]
 
-            time_value = origin["departure_time"]
-
             hours, minutes, seconds = map(
-                int, time_value.split(":")
+                int, origin["departure_time"].split(":")
             )
 
             departure = datetime(
                 service_date.year,
                 service_date.month,
                 service_date.day,
-                tzinfo=TZ
+                tzinfo=TZ,
             ) + timedelta(
                 hours=hours,
                 minutes=minutes,
-                seconds=seconds
+                seconds=seconds,
             )
 
             if departure >= now:
@@ -323,20 +316,25 @@ def get_gtfs_departures(now):
 
     print(
         "DIAGNOSTIC: Active GTFS ferry trips:",
-        active_trip_count
+        active_trip_count,
     )
+
+    for key in DIRECTIONS:
+        print(
+            "DIAGNOSTIC:",
+            key,
+            "upcoming departures:",
+            len(departures[key]),
+        )
 
     return departures, active_trip_count
 
 
 def get_fallback_departures(now):
-    departures = {
-        key: [] for key in DIRECTIONS
-    }
+    departures = {key: [] for key in DIRECTIONS}
 
     for offset in range(3):
         service_date = now.date() + timedelta(days=offset)
-
         schedule = scheduled_departures(service_date)
 
         for key, times in schedule.items():
@@ -366,7 +364,7 @@ def main():
         ):
             print(
                 "WARNING: GTFS has no active upcoming "
-                "ferry departures. Using published schedules."
+                "ferry departures. Using backup schedules."
             )
             use_fallback = True
 
@@ -376,6 +374,19 @@ def main():
 
     if use_fallback:
         departures = get_fallback_departures(now)
+    else:
+        missing = [
+            key for key in DIRECTIONS
+            if not departures[key]
+        ]
+        if missing:
+            print(
+                "WARNING: Missing GTFS directions:",
+                missing,
+            )
+            print(
+                "Keeping missing directions unavailable."
+            )
 
     if not any(departures.values()):
         raise RuntimeError(
@@ -414,7 +425,7 @@ def main():
 
     Path(OUTPUT_FILE).write_text(
         json.dumps(output, indent=2) + "\n",
-        encoding="utf-8"
+        encoding="utf-8",
     )
 
     print("RESULT:", json.dumps(output, indent=2))
