@@ -63,6 +63,9 @@ main{padding:16px;max-width:600px;margin:auto}
  color:#b9d6e8;
  padding:12px;
 }
+.warning{
+ color:#ffd58a;
+}
 footer{
  text-align:center;
  padding:20px;
@@ -83,28 +86,28 @@ footer{
 <main>
  <div class="route">
   <div class="route-title">Halifax → Alderney Landing</div>
-  <div class="next-label">NEXT DEPARTURE</div>
+  <div class="next-label" id="haLabel">NEXT DEPARTURE</div>
   <div class="next" id="ha1">Loading...</div>
   <div class="following" id="ha2"></div>
  </div>
 
  <div class="route">
   <div class="route-title">Alderney Landing → Halifax</div>
-  <div class="next-label">NEXT DEPARTURE</div>
+  <div class="next-label" id="ahLabel">NEXT DEPARTURE</div>
   <div class="next" id="ah1">Loading...</div>
   <div class="following" id="ah2"></div>
  </div>
 
  <div class="route">
   <div class="route-title">Halifax → Woodside</div>
-  <div class="next-label">NEXT DEPARTURE</div>
+  <div class="next-label" id="hwLabel">NEXT DEPARTURE</div>
   <div class="next" id="hw1">Loading...</div>
   <div class="following" id="hw2"></div>
  </div>
 
  <div class="route">
   <div class="route-title">Woodside → Halifax</div>
-  <div class="next-label">NEXT DEPARTURE</div>
+  <div class="next-label" id="whLabel">NEXT DEPARTURE</div>
   <div class="next" id="wh1">Loading...</div>
   <div class="following" id="wh2"></div>
  </div>
@@ -113,64 +116,233 @@ footer{
 </main>
 
 <footer>
- Scheduled times provided by Halifax Transit GTFS.<br>
+ Scheduled departures, not live predictions.<br>
  Check Halifax Transit for cancellations and service alerts.<br>
  Automatically checks for updates every 60 seconds.
 </footer>
 
 <script>
+const TZ = "America/Halifax";
+
+let ferryData = null;
+let lastFetchFailed = false;
+
+const ROUTES = [
+ ["halifax_alderney","ha1","ha2","haLabel"],
+ ["alderney_halifax","ah1","ah2","ahLabel"],
+ ["halifax_woodside","hw1","hw2","hwLabel"],
+ ["woodside_halifax","wh1","wh2","whLabel"]
+];
+
+function formatTime(date){
+ return date.toLocaleTimeString("en-CA",{
+  timeZone:TZ,
+  hour:"numeric",
+  minute:"2-digit",
+  hour12:true
+ });
+}
+
+function dateKey(date){
+ const parts = new Intl.DateTimeFormat("en-CA",{
+  timeZone:TZ,
+  year:"numeric",
+  month:"2-digit",
+  day:"2-digit"
+ }).formatToParts(date);
+
+ const p = {};
+ parts.forEach(part => p[part.type] = part.value);
+
+ return p.year+"-"+p.month+"-"+p.day;
+}
+
+function dayLabel(date,now){
+ const today = dateKey(now);
+ const target = dateKey(date);
+
+ if(target === today) return "TODAY";
+
+ const tomorrow = new Date(today+"T12:00:00Z");
+ tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+
+ if(target === dateKey(tomorrow)) return "TOMORROW";
+
+ return date.toLocaleDateString("en-CA",{
+  timeZone:TZ,
+  weekday:"short",
+  month:"short",
+  day:"numeric"
+ }).toUpperCase();
+}
+
 function updateClock(){
- const now=new Date();
- document.getElementById("clock").textContent=
-  now.toLocaleTimeString("en-CA",{
-   timeZone:"America/Halifax",
-   hour:"numeric",
-   minute:"2-digit"
-  });
- document.getElementById("date").textContent=
+ const now = new Date();
+
+ document.getElementById("clock").textContent =
+  formatTime(now);
+
+ document.getElementById("date").textContent =
   now.toLocaleDateString("en-CA",{
-   timeZone:"America/Halifax",
+   timeZone:TZ,
    weekday:"long",
    month:"long",
    day:"numeric"
   });
+
+ renderSchedule();
 }
 
-function displayRoute(times,nextId,followingId){
- const list=Array.isArray(times)?times:[];
- document.getElementById(nextId).textContent=
-  list[0]||"No departures listed";
+function displayRoute(key,nextId,followingId,labelId,stale){
+ const next = document.getElementById(nextId);
+ const following = document.getElementById(followingId);
+ const label = document.getElementById(labelId);
 
- const following=document.getElementById(followingId);
  following.replaceChildren();
 
- list.slice(1,3).forEach(time=>{
-  const span=document.createElement("span");
-  span.textContent=time;
+ if(stale){
+  next.textContent = "Unavailable";
+  label.textContent = "SCHEDULE UPDATE OVERDUE";
+  return;
+ }
+
+ const now = new Date();
+ const times = ferryData[key+"_iso"];
+
+ const list = (Array.isArray(times)?times:[])
+  .map(value => new Date(value))
+  .filter(date =>
+   !Number.isNaN(date.getTime()) &&
+   date.getTime() >= now.getTime()
+  )
+  .sort((a,b) => a-b)
+  .slice(0,3);
+
+ if(!list.length){
+  next.textContent = "No departures listed";
+  label.textContent = "CHECK HALIFAX TRANSIT";
+  return;
+ }
+
+ const firstDay = dayLabel(list[0],now);
+
+ next.textContent = formatTime(list[0]);
+ label.textContent = "NEXT DEPARTURE: "+firstDay;
+
+ list.slice(1).forEach(date => {
+  const span = document.createElement("span");
+  const day = dayLabel(date,now);
+
+  span.textContent =
+   day === firstDay
+   ? formatTime(date)
+   : day+" "+formatTime(date);
+
   following.appendChild(span);
  });
 }
 
+function renderSchedule(){
+ if(!ferryData) return;
+
+ const now = new Date();
+ const updatedAt = new Date(ferryData.updated_iso);
+ const valid = !Number.isNaN(updatedAt.getTime());
+
+ const age = valid
+  ? (now.getTime()-updatedAt.getTime())/60000
+  : Infinity;
+
+ const stale = age > 1440 || age < -5;
+
+ ROUTES.forEach(route => {
+  displayRoute(
+   route[0],
+   route[1],
+   route[2],
+   route[3],
+   stale
+  );
+ });
+
+ const status = document.getElementById("status");
+ const fallback = /fallback/i.test(ferryData.source || "");
+
+ status.classList.toggle(
+  "warning",
+  stale || age > 45 || lastFetchFailed || fallback
+ );
+
+ const updatedText = valid
+  ? dayLabel(updatedAt,now)+" "+formatTime(updatedAt)
+  : "Unknown";
+
+ if(stale){
+  status.textContent =
+   "Schedule update overdue. Check Halifax Transit.";
+ }else if(fallback){
+  status.textContent =
+   "Backup schedule — verify service with Halifax Transit. Updated: "+
+   updatedText;
+ }else if(lastFetchFailed){
+  status.textContent =
+   "Connection issue — using saved schedule. Updated: "+
+   updatedText;
+ }else if(age > 45){
+  status.textContent =
+   "Schedule update delayed. Verify service with Halifax Transit. Updated: "+
+   updatedText;
+ }else{
+  status.textContent =
+   "Schedule last updated: "+updatedText;
+ }
+}
+
 async function loadSchedule(){
  try{
-  const response=await fetch("ferries.json?t="+Date.now(),{
-   cache:"no-store"
-  });
-  if(!response.ok)throw new Error("Schedule unavailable");
+  const response = await fetch(
+   "ferries.json?t="+Date.now(),
+   {cache:"no-store"}
+  );
 
-  const data=await response.json();
+  if(!response.ok){
+   throw new Error("Schedule unavailable");
+  }
 
-  displayRoute(data.halifax_alderney,"ha1","ha2");
-  displayRoute(data.alderney_halifax,"ah1","ah2");
-  displayRoute(data.halifax_woodside,"hw1","hw2");
-  displayRoute(data.woodside_halifax,"wh1","wh2");
+  const data = await response.json();
 
-  document.getElementById("status").textContent=
-   "Schedule last updated: "+(data.updated||"Unknown");
+  if(!data.updated_iso){
+   throw new Error("Schedule timestamp missing");
+  }
+
+  ferryData = data;
+  lastFetchFailed = false;
+
+  renderSchedule();
 
  }catch(error){
-  document.getElementById("status").textContent=
-   "Schedule temporarily unavailable. Please try again.";
+  console.error("Ferry schedule error:",error);
+
+  lastFetchFailed = true;
+
+  if(ferryData){
+   renderSchedule();
+  }else{
+   const status = document.getElementById("status");
+
+   status.textContent =
+    "Schedule temporarily unavailable. Check Halifax Transit.";
+
+   status.classList.add("warning");
+
+   ROUTES.forEach(route => {
+    document.getElementById(route[1]).textContent =
+     "Unavailable";
+    document.getElementById(route[2]).replaceChildren();
+    document.getElementById(route[3]).textContent =
+     "SCHEDULE UNAVAILABLE";
+   });
+  }
  }
 }
 
