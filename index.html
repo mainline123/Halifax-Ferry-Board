@@ -443,7 +443,7 @@ function renderSchedule() {
     ? (now.getTime() - updatedAt.getTime()) / 60000
     : Infinity;
 
-  const stale = age > 45 || age < -5;
+  const stale = age > 1440 || age < -5;
 
   ROUTES.forEach(route => {
     showRoute(route[0], route[1], route[2], route[3], stale);
