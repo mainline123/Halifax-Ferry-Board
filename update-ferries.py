@@ -379,6 +379,7 @@ def main():
             key for key in DIRECTIONS
             if not departures[key]
         ]
+
         if missing:
             print(
                 "WARNING: Missing GTFS directions:",
@@ -397,7 +398,10 @@ def main():
     output = {}
 
     for key in DIRECTIONS:
-        times = sorted(set(departures[key]))[:3]
+
+        # Store ALL upcoming departures for the next
+        # three calendar days instead of only three.
+        times = sorted(set(departures[key]))
 
         output[key] = [
             value.strftime("%-I:%M %p")
